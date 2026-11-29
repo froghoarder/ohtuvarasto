@@ -69,7 +69,8 @@ def render_page(app, message=""):
     status = f"<p>{escape(message)}</p>" if message else ""
     return (
         "<!doctype html><html lang=\"fi\"><head><meta charset=\"utf-8\">"
-        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<meta name=\"viewport\" "
+        'content="width=device-width, initial-scale=1">'
         "<title>Varastot</title></head><body>"
         "<h1>Varastot</h1>"
         f"{status}"
@@ -91,55 +92,67 @@ def render_page(app, message=""):
 class WarehouseRequestHandler(BaseHTTPRequestHandler):
     """Handle warehouse pages and form submissions."""
 
-    def do_GET(self):
+    def do_GET(self):  # pylint: disable=invalid-name
         """Show the warehouse overview."""
         if urlsplit(self.path).path != "/":
             self.send_error(404)
             return
         self._send_page()
 
-    def do_POST(self):
+    def do_POST(self):  # pylint: disable=invalid-name
         """Process warehouse creation and stock changes."""
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length < 0 or length > 10000:
-                self.send_error(413)
-                return
-            form = parse_qs(
-                self.rfile.read(length).decode("utf-8"),
-                keep_blank_values=True,
-            )
-            path = urlsplit(self.path).path
-            if path == "/warehouses":
-                self.server.app.create_warehouse(
-                    self._value(form, "name"),
-                    float(self._value(form, "volume")),
-                )
-                message = "Varasto luotu."
-            else:
-                parts = path.strip("/").split("/")
-                if (
-                    len(parts) != 3
-                    or parts[0] != "warehouses"
-                    or parts[2] not in ("add", "remove")
-                ):
-                    self.send_error(404)
-                    return
-                warehouse_id = int(parts[1])
-                self.server.app.change_stock(
-                    warehouse_id,
-                    float(self._value(form, "amount")),
-                    parts[2] == "add",
-                )
-                message = "Varaston saldo päivitetty."
+            self._handle_post()
         except KeyError:
             self.send_error(404)
-            return
         except (UnicodeDecodeError, ValueError):
             self._send_page("Tarkista lomakkeen tiedot.", status=400)
-            return
 
-        self._send_page(message)
+    def _handle_post(self):
+        """Read a submitted form, apply it, and display the result."""
+        form = self._read_form()
+        if form is None:
+            return
+        message = self._process_form(form)
+        if message is not None:
+            self._send_page(message)
+
+    def _read_form(self):
+        """Read and decode the submitted form fields."""
+        length = int(self.headers.get("Content-Length", "0"))
+        if length < 0 or length > 10000:
+            self.send_error(413)
+            return None
+        body = self.rfile.read(length).decode("utf-8")
+        return parse_qs(body, keep_blank_values=True)
+
+    def _process_form(self, form):
+        """Apply a valid form to the warehouse collection."""
+        path = urlsplit(self.path).path
+        if path == "/warehouses":
+            self.server.app.create_warehouse(
+                self._value(form, "name"),
+                float(self._value(form, "volume")),
+            )
+            return "Varasto luotu."
+        return self._process_stock_form(path, form)
+
+    def _process_stock_form(self, path, form):
+        """Apply a stock change addressed to a warehouse."""
+        parts = path.strip("/").split("/")
+        if (
+            len(parts) != 3
+            or parts[0] != "warehouses"
+            or parts[2] not in ("add", "remove")
+        ):
+            self.send_error(404)
+            return None
+        self.server.app.change_stock(
+            int(parts[1]),
+            float(self._value(form, "amount")),
+            parts[2] == "add",
+        )
+        return "Varaston saldo päivitetty."
 
     @staticmethod
     def _value(form, name):
