@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Varastot</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <main>
+      <header class="page-header">
+        <p class="eyebrow">Varastonhallinta</p>
+        <h1>Varastot</h1>
+        <p>Seuraa varastojen saldoja ja päivitä tuotteiden määriä.</p>
+      </header>
+      $message
+      <section class="panel" aria-labelledby="create-heading">
+        <h2 id="create-heading">Luo uusi varasto</h2>
+        <form class="create-form" method="post" action="/warehouses">
+          <label>
+            Varaston nimi
+            <input type="text" name="name" placeholder="Esim. Kuivavarasto" required>
+          </label>
+          <label>
+            Tilavuus
+            <input type="number" name="volume" min="0" step="any" required>
+          </label>
+          <button type="submit">Luo varasto</button>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="list-heading">
+        <h2 id="list-heading">Varastojen saldo</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Nimi</th>
+                <th scope="col">Tilavuus</th>
+                <th scope="col">Saldo</th>
+                <th scope="col">Vapaata tilaa</th>
+                <th scope="col">Päivitä saldo</th>
+              </tr>
+            </thead>
+            <tbody>$rows</tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

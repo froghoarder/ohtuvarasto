@@ -3,9 +3,14 @@
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from math import isfinite
+from pathlib import Path
+from string import Template
 from urllib.parse import parse_qs, urlsplit
 
 from varasto import Varasto
+
+TEMPLATE_PATH = Path(__file__).parent / "templates" / "index.html"
+STYLESHEET_PATH = Path(__file__).parent / "static" / "style.css"
 
 
 class WarehouseApp:
@@ -66,26 +71,10 @@ def render_page(app, message=""):
             "</tr>"
         )
 
-    status = f"<p>{escape(message)}</p>" if message else ""
-    return (
-        "<!doctype html><html lang=\"fi\"><head><meta charset=\"utf-8\">"
-        "<meta name=\"viewport\" "
-        'content="width=device-width, initial-scale=1">'
-        "<title>Varastot</title></head><body>"
-        "<h1>Varastot</h1>"
-        f"{status}"
-        "<form method=\"post\" action=\"/warehouses\">"
-        "<label>Varaston nimi "
-        '<input type="text" name="name" required></label> '
-        "<label>Tilavuus "
-        '<input type="number" name="volume" min="0" step="any" '
-        'required></label> '
-        '<button type="submit">Luo varasto</button>'
-        "</form>"
-        "<table><thead><tr><th>Nimi</th><th>Tilavuus</th><th>Saldo</th>"
-        "<th>Vapaata tilaa</th><th>Varaston hallinta</th></tr></thead>"
-        f"<tbody>{''.join(rows)}</tbody></table>"
-        "</body></html>"
+    template = Template(TEMPLATE_PATH.read_text(encoding="utf-8"))
+    return template.substitute(
+        message=f"<p class=\"notice\">{escape(message)}</p>" if message else "",
+        rows="".join(rows),
     )
 
 
@@ -94,10 +83,13 @@ class WarehouseRequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # pylint: disable=invalid-name
         """Show the warehouse overview."""
-        if urlsplit(self.path).path != "/":
+        path = urlsplit(self.path).path
+        if path == "/":
+            self._send_page()
+        elif path == "/style.css":
+            self._send_stylesheet()
+        else:
             self.send_error(404)
-            return
-        self._send_page()
 
     def do_POST(self):  # pylint: disable=invalid-name
         """Process warehouse creation and stock changes."""
@@ -163,8 +155,17 @@ class WarehouseRequestHandler(BaseHTTPRequestHandler):
     def _send_page(self, message="", status=200):
         """Send a rendered HTML page."""
         body = render_page(self.server.app, message).encode("utf-8")
+        self._send_response(body, "text/html; charset=utf-8", status)
+
+    def _send_stylesheet(self):
+        """Send the warehouse page stylesheet."""
+        body = STYLESHEET_PATH.read_bytes()
+        self._send_response(body, "text/css; charset=utf-8")
+
+    def _send_response(self, body, content_type, status=200):
+        """Send a response body with its content type and status."""
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()

@@ -40,6 +40,18 @@ class TestWarehouseWeb(unittest.TestCase):
         with urlopen(self.url) as response:
             return response.read().decode("utf-8")
 
+    def test_page_uses_external_template_and_stylesheet(self):
+        """Serve the HTML page and its external stylesheet."""
+        page = self.get_page()
+        self.assertIn('<link rel="stylesheet" href="/style.css">', page)
+
+        with urlopen(self.url + "/style.css") as response:
+            stylesheet = response.read().decode("utf-8")
+
+        self.assertEqual(response.headers.get_content_type(), "text/css")
+        self.assertIn("gap: 1rem", stylesheet)
+        self.assertIn("padding: 1.5rem", stylesheet)
+
     def test_create_and_list_warehouses(self):
         """List multiple warehouses and escape their names."""
         self.post("/warehouses", {"name": "<tuore>", "volume": "12.5"})
